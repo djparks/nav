@@ -62,9 +62,8 @@ type Options struct {
 	Getenv func(string) string
 	// Home is the user's home directory. Defaults to os.UserHomeDir.
 	Home string
-	// WorkDir is the directory whose "cheats" subdirectory counts as a
-	// default. Defaults to ".".
-	WorkDir string
+	// ExecutableDir overrides the executable's directory for the default path.
+	ExecutableDir string
 }
 
 func (o Options) getenv(name string) string {
@@ -88,11 +87,15 @@ func (o Options) home() string {
 	return home
 }
 
-func (o Options) workDir() string {
-	if o.WorkDir != "" {
-		return o.WorkDir
+func (o Options) executableDir() string {
+	if o.ExecutableDir != "" {
+		return o.ExecutableDir
 	}
-	return "."
+	executable, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	return filepath.Dir(executable)
 }
 
 // Load resolves the configuration.
@@ -140,13 +143,14 @@ func ConfigFile(opts Options) string {
 // DefaultPath returns the cheatsheet directory to use when neither the
 // environment nor the configuration file names one.
 //
-// A "cheats" directory next to the user wins, so that running nav inside a
-// checkout of nav — or inside any project that keeps its own cheats — works
-// with no setup at all. Otherwise it is the per-user directory.
+// A "cheats" directory next to the executable wins; otherwise the per-user
+// directory is used.
 func DefaultPath(opts Options) string {
-	local := filepath.Join(opts.workDir(), CheatDirName)
-	if isDir(local) {
-		return local
+	if dir := opts.executableDir(); dir != "" {
+		local := filepath.Join(dir, CheatDirName)
+		if isDir(local) {
+			return local
+		}
 	}
 	return UserPath(opts)
 }

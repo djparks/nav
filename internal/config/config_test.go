@@ -30,15 +30,15 @@ func writeConfig(t *testing.T, contents string, vars map[string]string) (Options
 	vars[EnvConfig] = file
 
 	return Options{
-		Getenv:  env(vars),
-		Home:    home,
-		WorkDir: t.TempDir(), // no ./cheats in it, so the default is predictable
+		Getenv:        env(vars),
+		Home:          home,
+		ExecutableDir: t.TempDir(), // no cheats directory, so the default is predictable
 	}, file
 }
 
 func TestLoadWithNothingSetUsesTheDefault(t *testing.T) {
 	home := t.TempDir()
-	opts := Options{Getenv: env(nil), Home: home, WorkDir: t.TempDir()}
+	opts := Options{Getenv: env(nil), Home: home, ExecutableDir: t.TempDir()}
 
 	cfg, err := Load(opts)
 	if err != nil {
@@ -103,7 +103,7 @@ func TestLoadExpandsALeadingTilde(t *testing.T) {
 
 func TestLoadExpandsATildeFromTheEnvironmentToo(t *testing.T) {
 	home := t.TempDir()
-	opts := Options{Getenv: env(map[string]string{EnvPath: "~"}), Home: home, WorkDir: t.TempDir()}
+	opts := Options{Getenv: env(map[string]string{EnvPath: "~"}), Home: home, ExecutableDir: t.TempDir()}
 
 	cfg, err := Load(opts)
 	if err != nil {
@@ -117,9 +117,9 @@ func TestLoadExpandsATildeFromTheEnvironmentToo(t *testing.T) {
 func TestLoadIgnoresAMissingConfigFile(t *testing.T) {
 	dir := t.TempDir()
 	opts := Options{
-		Getenv:  env(map[string]string{EnvConfig: filepath.Join(dir, "nope")}),
-		Home:    dir,
-		WorkDir: t.TempDir(),
+		Getenv:        env(map[string]string{EnvConfig: filepath.Join(dir, "nope")}),
+		Home:          dir,
+		ExecutableDir: t.TempDir(),
 	}
 
 	if _, err := Load(opts); err != nil {
@@ -188,12 +188,40 @@ func TestConfigFileIgnoresCommentsAndBlankLines(t *testing.T) {
 	}
 }
 
+func TestDefaultPathIgnoresWorkingDirectory(t *testing.T) {
+	work := t.TempDir()
+	if err := os.Mkdir(filepath.Join(work, CheatDirName), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(work); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(old) })
+
+	opts := Options{Getenv: env(nil), Home: t.TempDir()}
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(filepath.Dir(executable), CheatDirName)
+	if !isDir(want) {
+		want = UserPath(opts)
+	}
+	if got := DefaultPath(opts); got != want {
+		t.Errorf("DefaultPath() = %q, want %q", got, want)
+	}
+}
+
 func TestDefaultPathPrefersALocalCheatsDirectory(t *testing.T) {
 	work := t.TempDir()
 	if err := os.Mkdir(filepath.Join(work, CheatDirName), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	opts := Options{Getenv: env(nil), Home: t.TempDir(), WorkDir: work}
+	opts := Options{Getenv: env(nil), Home: t.TempDir(), ExecutableDir: work}
 
 	if want := filepath.Join(work, CheatDirName); DefaultPath(opts) != want {
 		t.Errorf("DefaultPath() = %q, want %q", DefaultPath(opts), want)
@@ -205,7 +233,7 @@ func TestDefaultPathIgnoresACheatsFileThatIsNotADirectory(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(work, CheatDirName), []byte("not a directory"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	opts := Options{Getenv: env(nil), Home: t.TempDir(), WorkDir: work}
+	opts := Options{Getenv: env(nil), Home: t.TempDir(), ExecutableDir: work}
 
 	if got, want := DefaultPath(opts), UserPath(opts); got != want {
 		t.Errorf("DefaultPath() = %q, want %q", got, want)
@@ -218,8 +246,8 @@ func TestXDGVariablesAreHonoured(t *testing.T) {
 			"XDG_CONFIG_HOME": "/cfg",
 			"XDG_DATA_HOME":   "/data",
 		}),
-		Home:    t.TempDir(),
-		WorkDir: t.TempDir(),
+		Home:          t.TempDir(),
+		ExecutableDir: t.TempDir(),
 	}
 
 	if got, want := ConfigFile(opts), filepath.Join("/cfg", AppDir, FileName); got != want {

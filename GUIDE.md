@@ -235,11 +235,10 @@ things can say, and the first of them that does wins:
 | the `--path` flag | `nav --path ~/work/cheats` |
 | the `NAV_PATH` environment variable | `export NAV_PATH=~/cheats` |
 | a `path` entry in the configuration file | `path = ~/cheats` |
-| the built-in default | `./cheats` if that exists, otherwise `~/.local/share/nav/cheats` |
+| the built-in default | `cheats` next to the executable if it exists, otherwise `~/.local/share/nav/cheats` |
 
-The default looks for a `cheats` directory where nav is run before falling
-back to the per-user one, so a checkout of nav — or any project that keeps its
-own cheats next to its code — works with no setup at all.
+The default looks for a `cheats` directory next to the nav executable before
+falling back to the per-user one, regardless of the current working directory.
 
 The configuration file lives at `~/.config/nav/config`, or wherever
 `$NAV_CONFIG` points. It is a list of `key = value` lines:
@@ -376,7 +375,7 @@ go test ./...
 
 ### Phase 6 — Configuration
 
-- [x] Define a default cheatsheet directory — `./cheats` when it exists, else
+- [x] Define a default cheatsheet directory — `cheats` next to the executable when it exists, else
       `~/.local/share/nav/cheats`
 - [x] Allow the cheatsheet directory to be configured — `--path`
 - [x] Support an environment variable for the cheatsheet path — `NAV_PATH`

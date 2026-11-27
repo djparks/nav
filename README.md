@@ -12,7 +12,7 @@ go build -o nav .
 
 ## Configure
 
-By default, nav loads `.cheat` files from `./cheats` if that directory exists, or `~/.local/share/nav/cheats` otherwise. The checkout includes example cheatsheets in `cheats/`.
+By default, nav loads `.cheat` files from a `cheats` directory next to the executable if it exists, or `~/.local/share/nav/cheats` otherwise. The checkout includes example cheatsheets in `cheats/`.
 
 To use your own directory, set `path = ~/cheats` in `~/.config/nav/config`, set `NAV_PATH`, or pass `--path`. The flag takes precedence over the environment variable, which takes precedence over the configuration file. `NAV_CONFIG` overrides the configuration file location; `XDG_CONFIG_HOME` and `XDG_DATA_HOME` override the default config and data directories.
 
