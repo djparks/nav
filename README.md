@@ -383,6 +383,98 @@ go test ./...
 - [x] Add a simple configuration file — `~/.config/nav/config`, or
       `$NAV_CONFIG`, holding `key = value` lines
 
+### Phase 6a — Out of Scope
+
+These items come from navi, but they are intentionally out of scope for nav.
+
+- [ ] **Out of scope: Add configuration for the preferred search command.**
+      nav will not support `fzf`, `skim`, or another external fuzzy finder as
+      an alternate selection UI. nav already draws its own interactive list
+      directly, so adding an external finder would create a second selection
+      path, different matching behavior, different key bindings, and extra code
+      to maintain.
+- [ ] **Out of scope: Add configuration for command execution behavior.**
+      nav will not add configuration defaults for `--yes`, `--print`, or the
+      shell used to execute commands. Execution behavior should remain explicit
+      per invocation so it is clear when a command will run, print, or ask for
+      confirmation.
+
+### Phase 7 — Cheat Repositories
+
+This phase is intentionally out of scope. nav will focus on local cheatsheet
+files in a single configured directory rather than managing remote repositories.
+
+- [ ] **Out of scope:** Support cheatsheets stored in Git repositories
+- [ ] **Out of scope:** Add a command to list configured repositories
+- [ ] **Out of scope:** Add a command to add a repository
+- [ ] **Out of scope:** Add a command to remove a repository
+- [ ] **Out of scope:** Clone configured repositories
+- [ ] **Out of scope:** Update repositories
+- [ ] **Out of scope:** Search across all configured repositories
+
+### Phase 8 — Shell Integration
+
+These items describe possible shell integration work. They are intentionally
+more involved than normal command-line flags because they require cooperation
+between nav and the user's shell.
+
+- [ ] **Provide a shell-friendly command mode.** Add a mode intended to be called
+      from shell functions or key bindings rather than directly by a person. In
+      this mode, nav should avoid drawing prompts or explanatory text to stdout
+      and should produce only the selected, completed command text. This would
+      make it safe for a shell wrapper to capture nav's output and use it as
+      shell input.
+- [ ] **Allow the selected command to be returned to the shell.** Instead of
+      running the command inside nav, return the command text to the user's
+      current shell so the user can edit it before pressing Enter. This is
+      different from `--print`: the goal is not just to print a command, but to
+      place it on the active shell command line.
+- [ ] **Add Bash integration.** Provide a documented Bash function or key binding
+      that runs nav, captures the selected command, and inserts it into the
+      current Bash prompt. This would likely use Bash's `READLINE_LINE` and
+      `READLINE_POINT` variables so the selected command appears as editable
+      text rather than executing immediately.
+- [ ] **Add Zsh integration.** Provide the equivalent integration for Zsh. This
+      would likely use Zsh's line editor widgets, commonly through `zle`, so a
+      selected command can be inserted into the current prompt as editable text.
+
+### Phase 9 — Advanced Features
+
+These are optional future enhancements. Each one should be considered carefully
+before implementation because it adds complexity to the cheatsheet format, the
+parser, the UI, or all three.
+
+- [ ] **Support multiline commands/snippets.** Allow one cheat to expand to more
+      than a single command line. This would be useful for shell loops, heredocs,
+      small scripts, or command sequences that are clearer when written across
+      several lines. It would require an unambiguous file-format rule for where a
+      multiline command starts and ends.
+- [ ] **Support variable dependencies.** Allow the possible values for one
+      variable to depend on a value chosen for an earlier variable. For example,
+      choosing a Kubernetes context could affect the namespace suggestions shown
+      next. This is more powerful than static predefined values, but it requires
+      ordering rules, dynamic value lookup, and clear error handling.
+- [ ] **Support aliases.** Allow a cheat or command to have one or more short
+      names that can be searched directly. For example, a cheat described as
+      "Show the current Git branch" might have aliases like `branch-name` or
+      `gb`. This could make frequently used cheats faster to find without
+      changing their descriptions.
+- [ ] **Support command previews.** Show extra information while browsing or
+      filling in a command, before the user commits to running it. A preview
+      might show the completed command, documentation, expected output shape, or
+      a safe dry-run command. This would need to avoid surprising side effects:
+      previews should not run dangerous commands silently.
+- [ ] **Support multiple cheatsheet formats.** Allow nav to read formats other
+      than its native `.cheat` files. This could make migration easier or allow
+      compatibility with other tools, but each additional format means another
+      parser, another set of edge cases, and more documentation.
+- [ ] **Add import/integration with external cheatsheet sources such as tldr or
+      cheat.sh.** Provide a way to bring in cheats from existing public
+      cheatsheet sources. This could mean importing them into nav's local format
+      or searching them through a separate integration. Either way, nav would
+      need to handle source format differences, updates, attribution, and
+      failures when the external source is unavailable.
+
 ### Phase 6a — Explain these tasks
 
 Both of these come from navi, so they are worth spelling out before deciding
@@ -406,34 +498,6 @@ whether nav wants them.
       is `fish` may still want their cheats run by `bash`. Turning the
       confirmation off by default is a sharper edge — it makes a stray Enter
       run a command — so it should be opt-in and stay so.
-
-### Phase 7 — Cheat Repositories
-
-- [ ] Support cheatsheets stored in Git repositories
-- [ ] Add a command to list configured repositories
-- [ ] Add a command to add a repository
-- [ ] Add a command to remove a repository
-- [ ] Clone configured repositories
-- [ ] Update repositories
-- [ ] Search across all configured repositories
-
-### Phase 8 — Shell Integration
-
-- [ ] Provide a shell-friendly command mode
-- [ ] Allow the selected command to be returned to the shell
-- [ ] Add Bash integration
-- [ ] Add Zsh integration
-- [ ] Investigate a Ctrl-R style shell widget
-- [ ] Investigate tmux integration
-
-### Phase 9 — Advanced Features
-
-- [ ] Support multiline commands/snippets
-- [ ] Support variable dependencies
-- [ ] Support aliases
-- [ ] Support command previews
-- [ ] Support multiple cheatsheet formats
-- [ ] Add import/integration with external cheatsheet sources such as tldr or cheat.sh
 
 ## Design Principles
 

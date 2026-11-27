@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"nav/internal/cheat"
@@ -15,6 +16,7 @@ import (
 	"nav/internal/config"
 	"nav/internal/runner"
 	"nav/internal/search"
+	"nav/internal/shell"
 	"nav/internal/ui"
 )
 
@@ -106,6 +108,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		list        = fs.Bool("list", false, "print every cheat that was loaded")
 		query       = fs.String("query", "", "search terms; pre-fills the interactive search box")
 		printOnly   = fs.Bool("print", false, "print the completed command instead of offering to run it")
+		widget      = fs.String("widget", "", "print the shell integration snippet for a shell and exit")
 		assumeYes   = fs.Bool("yes", false, "run the completed command without asking")
 	)
 	fs.BoolVar(showHelp, "h", false, "shorthand for --help")
@@ -128,6 +131,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	case *showVersion:
 		fmt.Fprintf(stdout, "nav %s\n", Version)
 		return nil
+	case *widget != "":
+		return printWidget(stdout, *widget)
 	}
 
 	if rest := fs.Args(); len(rest) > 0 {
@@ -202,6 +207,28 @@ func hint(source string) string {
 	return " (from " + source + ")"
 }
 
+// printWidget writes the shell integration snippet for the named shell. It
+// is a whole mode of its own: nothing is loaded and no cheat is chosen, so it
+// returns before any of that happens.
+func printWidget(stdout io.Writer, name string) error {
+	// The path of this executable is a fallback for when nav is not on the
+	// PATH yet, which is exactly the situation when someone is trying the
+	// widget out for the first time.
+	executable, err := os.Executable()
+	if err != nil {
+		executable = ""
+	}
+
+	script, err := shell.Widget(name, shell.DefaultNavCommand(executable))
+	if err != nil {
+		// An unsupported shell is a mistake in the invocation, not a
+		// failure to do the work.
+		return &usageError{err}
+	}
+	fmt.Fprint(stdout, script)
+	return nil
+}
+
 // execMode is what nav does once it has a completed command.
 type execMode int
 
@@ -258,8 +285,17 @@ func finish(outcome ui.Outcome, mode execMode, stdout, stderr io.Writer) error {
 		return execute(outcome.Command, stdout, stderr)
 	}
 
-	// Either --print was given, or the user declined to run it. Printing the
-	// command is still useful: it can be piped, copied or pasted.
+	if mode == printOnce {
+		// --print is the machine-readable mode: the command alone, so that
+		// `$(nav --print ...)` and the shell widgets get exactly the text to
+		// run and nothing to strip off.
+		fmt.Fprintf(stdout, "%s\n", outcome.Command)
+		return nil
+	}
+
+	// The user declined to run it. Printing the command is still useful — it
+	// can be copied or pasted — and here a person is reading, so the cheat's
+	// description and tags come along as comments.
 	printSelected(stdout, outcome.Cheat, outcome.Command)
 	return nil
 }
@@ -331,6 +367,7 @@ Flags:
       --list          print matching cheats and exit, without the interactive list
       --print         print the completed command instead of offering to run it
   -y, --yes           run the completed command without asking
+      --widget <sh>   print the shell integration snippet for <sh> and exit
 
 Running commands:
   The command is shown in full and run only if you answer y; anything else
@@ -344,8 +381,25 @@ Running commands:
   and with 130 if you interrupt it. Because of that, an exit status of 1 or 2
   after a command has run came from the command, not from nav.
 
-  --print never asks and never runs anything, which is what you want in a
-  script or when piping nav's output somewhere. --yes runs without asking.
+  --print never asks and never runs anything: it writes the completed command
+  on its own, with nothing else, so it can be captured with $(nav --print).
+  Declining the question prints the command too, with the description and
+  tags as comments, since a person is reading that one. --yes runs without
+  asking.
+
+Shell integration:
+  nav --widget %[7]s prints a snippet that binds Ctrl-G to nav. Add it to your
+  shell's start-up file:
+
+    eval "$(nav --widget %[7]s)"        # available: %[8]s
+
+  Pressing Ctrl-G opens the list, asks for any variables, and inserts the
+  finished command at the cursor without running it, so you can look it over
+  and press Enter yourself. Quitting the list leaves the line untouched.
+
+  The snippet is ordinary shell code: read it before you eval it, and copy it
+  into your start-up file directly if you would rather not run nav on every
+  new shell.
 
 Keys in the interactive list:
   type              filter the list
@@ -427,13 +481,28 @@ Exit codes:
 func printUsage(w io.Writer) {
 	opts := config.Options{}
 	fmt.Fprint(w, strings.TrimLeft(fmt.Sprintf(usageText,
-		cheat.Extension,         // %[1]s
-		config.EnvPath,          // %[2]s
-		config.CheatDirName,     // %[3]s
-		config.UserPath(opts),   // %[4]s
-		config.EnvConfig,        // %[5]s
-		config.ConfigFile(opts), // %[6]s
+		cheat.Extension,                    // %[1]s
+		config.EnvPath,                     // %[2]s
+		config.CheatDirName,                // %[3]s
+		config.UserPath(opts),              // %[4]s
+		config.EnvConfig,                   // %[5]s
+		config.ConfigFile(opts),            // %[6]s
+		defaultWidgetShell(),               // %[7]s
+		strings.Join(shell.Shells(), ", "), // %[8]s
 	), "\n"))
+}
+
+// defaultWidgetShell is the shell named in the help text's examples: the
+// user's own, when there is a widget for it, so the example can be copied as
+// it stands.
+func defaultWidgetShell() string {
+	name := filepath.Base(runner.Shell())
+	for _, s := range shell.Shells() {
+		if s == name {
+			return s
+		}
+	}
+	return shell.Shells()[0]
 }
 
 // Main is the thin wrapper main() calls.
