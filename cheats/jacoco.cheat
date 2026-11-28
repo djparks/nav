@@ -1,0 +1,7 @@
+; Defaults: $HOME/Developer/projects and target/site/jacoco/index.html.
+; Set JACOCO_PROJECTS_DIR and JACOCO_REPORT_PATH to match your layout.
+; Workspaces are the project root and its immediate subdirectories.
+% jacoco, coverage, browser
+
+# Choose a project and workspace and open its JaCoCo report in Chrome
+bash -c 'readonly PROJECTS_DIR="${JACOCO_PROJECTS_DIR:-$HOME/Developer/projects}" REPORT_PATH="${JACOCO_REPORT_PATH:-target/site/jacoco/index.html}"; if [[ ! -d "$PROJECTS_DIR" ]]; then printf "Projects directory not found: %s\n" "$PROJECTS_DIR" >&2; exit 1; fi; projects=("$PROJECTS_DIR"/*/); if [[ ! -d "${projects[0]}" ]]; then printf "No projects found in %s\n" "$PROJECTS_DIR" >&2; exit 1; fi; PS3="Choose a project: "; select project in "${projects[@]}"; do if [[ -n "$project" ]]; then break; fi; printf "Invalid selection\n" >&2; done; [[ -n "$project" ]] || exit 1; workspaces=("Project root" "$project"*/); if [[ ! -d "${workspaces[1]}" ]]; then workspaces=("Project root"); fi; PS3="Choose a workspace: "; select workspace in "${workspaces[@]}"; do if [[ -n "$workspace" ]]; then break; fi; printf "Invalid selection\n" >&2; done; [[ -n "$workspace" ]] || exit 1; if [[ "$workspace" == "Project root" ]]; then workspace="$project"; fi; report="${workspace%/}/$REPORT_PATH"; if [[ ! -f "$report" ]]; then printf "JaCoCo report not found: %s\n" "$report" >&2; exit 1; fi; open -a "Google Chrome" "$report"'
